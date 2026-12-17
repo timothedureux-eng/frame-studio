@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101114">
+  <meta name="description" content="FRAME Studio — ton studio photo personnel.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FRAME">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+  <title>FRAME Studio</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="FRAME Studio"><span class="brand-mark">F</span><span>FRAME <small>STUDIO</small></span></a>
+      <div class="top-actions">
+        <span class="private-pill"><i></i> PRIVÉ</span>
+        <button class="icon-btn" id="settingsBtn" aria-label="Informations"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></button>
+      </div>
+    </header>
+
+    <main>
+      <section class="view active" id="view-studio">
+        <div class="hero">
+          <div class="eyebrow">TON ESPACE CRÉATIF</div>
+          <h1>Capture the<br><em>feeling.</em></h1>
+          <p>Un studio photo personnel, simple et élégant.</p>
+          <button class="primary-btn" data-go="camera">Ouvrir la caméra <span>↗</span></button>
+          <div class="hero-orb orb-one"></div><div class="hero-orb orb-two"></div>
+        </div>
+        <div class="install-card" id="installCard" hidden>
+          <b>Installe FRAME sur ton iPhone</b>
+          <p>Touche <strong>Partager</strong> <span class="share-ico">⬆︎</span> en bas de Safari, puis <strong>« Sur l’écran d’accueil »</strong>.</p>
+          <button class="text-btn" id="hideInstall">Plus tard</button>
+        </div>
+        <div class="section-head"><div><div class="eyebrow">ESPACE DE TRAVAIL</div><h2>Ton studio</h2></div><span class="muted" id="photoCount">0 photo</span></div>
+        <div class="feature-grid">
+          <button class="feature-card camera-card" data-go="camera"><span class="feature-icon">◉</span><b>Caméra</b><small>Capture & composition</small><span class="card-arrow">↗</span></button>
+          <button class="feature-card pose-card" data-go="poses"><span class="feature-icon">✳</span><b>Inspirations</b><small>Idées de poses</small><span class="card-arrow">↗</span></button>
+          <button class="feature-card edit-card" data-go="lab"><span class="feature-icon">◒</span><b>Laboratoire</b><small>Retouche & couleurs</small><span class="card-arrow">↗</span></button>
+          <button class="feature-card library-card" data-go="library"><span class="feature-icon">▦</span><b>Bibliothèque</b><small>Tes créations privées</small><span class="card-arrow">↗</span></button>
+        </div>
+        <div class="section-head recent-head"><div><div class="eyebrow">DERNIÈRES CRÉATIONS</div><h2>Récemment</h2></div><button class="text-btn" data-go="library">Tout voir →</button></div>
+        <div class="recent-strip" id="recentStrip"><div class="empty-state compact">Tes photos apparaîtront ici.</div></div>
+      </section>
+
+      <section class="view" id="view-camera">
+        <div class="page-heading"><div><div class="eyebrow">CAPTURE</div><h1>Caméra</h1></div><span class="live-pill"><i></i> LIVE</span></div>
+        <div class="camera-stage" id="cameraStage">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="cameraCanvas" hidden></canvas>
+          <div class="camera-placeholder" id="cameraPlaceholder"><div class="camera-placeholder-icon">◉</div><b>Prêt à capturer ?</b><p>Autorise l’accès à ta caméra pour commencer.</p><button class="primary-btn" id="startCamera">Activer la caméra</button><button class="text-btn" id="nativeCamera">ou utiliser l’appareil photo de l’iPhone</button></div>
+          <div class="camera-overlay" id="cameraOverlay">
+            <div class="frame-guide guide-thirds"></div>
+            <div class="focus-reticle"></div>
+            <div class="camera-top-label"><span id="ratioLabel">3:4</span><span id="cameraStatus">CAMÉRA</span></div>
+            <div class="ref-overlay" id="refOverlay"></div>
+            <div class="pose-hint" id="poseHint" hidden></div>
+            <div class="countdown" id="countdown" hidden></div>
+            <div class="camera-bottom-label"><span id="zoomLabel">1.0×</span><span>FRAME STUDIO</span></div>
+          </div>
+        </div>
+        <div class="camera-tools">
+          <div class="tool-row">
+            <label>Format</label><div class="segmented" id="ratioOptions"><button class="selected" data-ratio="3:4">3:4</button><button data-ratio="4:5">4:5</button><button data-ratio="1:1">1:1</button><button data-ratio="9:16">9:16</button></div>
+          </div>
+          <div class="tool-row"><label>Zoom <strong id="zoomValue">1.0×</strong></label><input id="zoom" type="range" min="1" max="3" step=".1" value="1"></div>
+          <div class="tool-row"><label>Exposition <strong id="exposureValue">0</strong></label><input id="exposure" type="range" min="-2" max="2" step=".1" value="0"></div>
+          <div class="tool-row toggles"><button class="mini-tool" id="switchCamera">↻ <span>Retourner</span></button><button class="mini-tool" id="flashBtn">ϟ <span>Flash</span></button><button class="mini-tool" id="gridBtn">▦ <span>Grille</span></button><button class="mini-tool" id="timerBtn">◷ <span>Retard.</span></button></div>
+          <div class="shutter-row"><button class="gallery-shortcut" data-go="library" aria-label="Bibliothèque">▧</button><button class="shutter" id="shutter" aria-label="Prendre une photo"><span></span></button><button class="gallery-shortcut" id="referenceBtn" aria-label="Image de référence">▤</button></div>
+          <p class="camera-note" id="cameraNote">Les réglages disponibles dépendent de ton appareil et de ton navigateur.</p>
+        </div>
+        <input type="file" id="nativeFile" accept="image/*" capture="environment" hidden>
+      </section>
+
+      <section class="view" id="view-poses">
+        <div class="page-heading"><div><div class="eyebrow">MOODBOARD</div><h1>Inspirations</h1></div><span class="count-pill">200+ idées</span></div>
+        <p class="intro-copy">Choisis une idée, puis utilise-la comme guide pendant ta séance.</p>
+        <div class="search-wrap"><span>⌕</span><input id="poseSearch" placeholder="Rechercher une pose, une ambiance…"></div>
+        <div class="chip-row" id="poseCategories"><button class="selected" data-category="Tout">Tout</button><button data-category="Portrait">Portrait</button><button data-category="Debout">Debout</button><button data-category="Assis">Assis</button><button data-category="Duo">Duo</button><button data-category="Créatif">Créatif</button></div>
+        <div class="pose-grid" id="poseGrid"></div>
+      </section>
+
+      <section class="view" id="view-lab">
+        <div class="page-heading"><div><div class="eyebrow">DARKROOM</div><h1>Laboratoire</h1></div><button class="text-btn" id="resetEdits">Réinitialiser</button></div>
+        <div class="editor-preview" id="editorPreview"><div class="editor-empty"><span>◒</span><b>Ta photo, ton style.</b><p>Importe une image pour commencer à la retoucher.</p><button class="primary-btn" id="importEdit">Importer une photo</button></div><canvas id="editCanvas" aria-label="Aperçu de la photo retouchée" hidden></canvas></div>
+        <div class="editor-actions"><button class="secondary-btn" id="saveEdited" disabled>Enregistrer dans ma bibliothèque</button><button class="secondary-btn" id="exportEdited" disabled>Exporter ↗</button></div>
+        <div class="editor-tabs"><button class="selected" data-panel="light">Lumière</button><button data-panel="color">Couleur</button><button data-panel="effects">Effets</button><button data-panel="frame">Cadre</button></div>
+        <div class="adjustment-panel active" id="panel-light">
+          <div class="adjust-row"><label>Exposition</label><input data-adjust="brightness" type="range" min="50" max="160" value="100"><output>0</output></div>
+          <div class="adjust-row"><label>Contraste</label><input data-adjust="contrast" type="range" min="50" max="160" value="100"><output>0</output></div>
+          <div class="adjust-row"><label>Hautes lumières</label><input data-adjust="highlights" type="range" min="-50" max="50" value="0"><output>0</output></div>
+          <div class="adjust-row"><label>Ombres</label><input data-adjust="shadows" type="range" min="-50" max="50" value="0"><output>0</output></div>
+          <div class="adjust-row"><label>Fade</label><input data-adjust="fade" type="range" min="0" max="40" value="0"><output>0</output></div>
+        </div>
+        <div class="adjustment-panel" id="panel-color">
+          <div class="adjust-row"><label>Saturation</label><input data-adjust="saturate" type="range" min="0" max="200" value="100"><output>0</output></div>
+          <div class="adjust-row"><label>Température</label><input data-adjust="warmth" type="range" min="-40" max="40" value="0"><output>0</output></div>
+          <div class="adjust-row"><label>Teinte</label><input data-adjust="hue" type="range" min="-30" max="30" value="0"><output>0</output></div>
+        </div>
+        <div class="adjustment-panel" id="panel-effects">
+          <div class="adjust-row"><label>Grain</label><input data-adjust="grain" type="range" min="0" max="35" value="0"><output>0</output></div>
+          <div class="adjust-row"><label>Vignette</label><input data-adjust="vignette" type="range" min="0" max="80" value="0"><output>0</output></div>
+          <div class="adjust-row"><label>Flou lumineux</label><input data-adjust="glow" type="range" min="0" max="30" value="0"><output>0</output></div>
+        </div>
+        <div class="adjustment-panel" id="panel-frame">
+          <div class="frame-options"><button class="selected" data-frame="none">Aucun</button><button data-frame="white">White</button><button data-frame="black">Black</button><button data-frame="paper">Paper</button><button data-frame="film">Film</button></div>
+          <div class="adjust-row"><label>Date sur la photo</label><input type="checkbox" id="dateStamp"></div>
+        </div>
+        <input type="file" id="editFile" accept="image/*" hidden>
+      </section>
+
+      <section class="view" id="view-library">
+        <div class="page-heading"><div><div class="eyebrow">COLLECTION PERSONNELLE</div><h1>Bibliothèque</h1></div><span class="count-pill" id="libraryCount">0 photo</span></div>
+        <div class="library-toolbar"><span>Stockage local sur cet appareil</span><button class="text-btn" id="importLibrary">＋ Importer</button></div>
+        <div class="library-grid" id="libraryGrid"><div class="empty-state">Aucune photo pour le moment.<br>Prends une photo ou importe une image.</div></div>
+        <input type="file" id="libraryFile" accept="image/*" multiple hidden>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="studio"><span>⌂</span><small>Studio</small></button>
+      <button class="nav-item" data-tab="camera"><span>◉</span><small>Caméra</small></button>
+      <button class="nav-item" data-tab="poses"><span>✳</span><small>Poses</small></button>
+      <button class="nav-item" data-tab="lab"><span>◒</span><small>Éditer</small></button>
+      <button class="nav-item" data-tab="library"><span>▦</span><small>Photos</small></button>
+    </nav>
+  </div>
+  <div class="toast" id="toast"></div>
+  <div class="modal-backdrop" id="modal"><div class="modal"><button class="modal-close" id="closeModal">×</button><div class="eyebrow">FRAME STUDIO</div><h2>Ton espace, tes photos.</h2><p>Cette application est personnelle. Les photos sont stockées localement dans ton iPhone. Aucun compte, paiement ou service commercial.</p><p class="small-muted">Pour installer : ouvre ce site dans Safari, touche Partager puis « Sur l’écran d’accueil ».</p><button class="primary-btn" id="modalOk">Compris</button></div></div>
+  <script src="app.js"></script>
+</body>
+</html>
