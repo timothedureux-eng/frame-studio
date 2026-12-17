@@ -64,8 +64,17 @@
             <div class="pose-hint" id="poseHint" hidden></div>
             <div class="countdown" id="countdown" hidden></div>
             <div class="camera-bottom-label"><span id="zoomLabel">1.0×</span><span>FRAME STUDIO</span></div>
+            <div class="finder-layer" id="finderLayer" hidden>
+              <div class="finder-box" id="finderBox"><span class="finder-label" id="finderLabel"></span></div>
+              <div class="finder-count" id="finderCount"></div>
+              <div class="finder-dev" id="finderDev" hidden><i></i> Développement…</div>
+              <button class="finder-cancel" id="finderCancel" aria-label="Arrêter le viseur intelligent">×</button>
+            </div>
           </div>
         </div>
+        <p class="finder-status" id="finderStatus"></p>
+        <div class="lens-row" id="lensRow" hidden></div>
+        <button class="finder-btn" id="finderBtn"><span>◎</span> Trouver mon cadrage</button>
         <div class="camera-tools">
           <div class="tool-row">
             <label>Format</label><div class="segmented" id="ratioOptions"><button class="selected" data-ratio="3:4">3:4</button><button data-ratio="4:5">4:5</button><button data-ratio="1:1">1:1</button><button data-ratio="9:16">9:16</button></div>
@@ -134,6 +143,13 @@
   </div>
   <div class="toast" id="toast"></div>
   <div class="modal-backdrop" id="modal"><div class="modal"><button class="modal-close" id="closeModal">×</button><div class="eyebrow">FRAME STUDIO</div><h2>Ton espace, tes photos.</h2><p>Cette application est personnelle. Les photos sont stockées localement dans ton iPhone. Aucun compte, paiement ou service commercial.</p><p class="small-muted">Pour installer : ouvre ce site dans Safari, touche Partager puis « Sur l’écran d’accueil ».</p><button class="primary-btn" id="modalOk">Compris</button></div></div>
+  <div class="viewer" id="viewer" hidden>
+    <div class="viewer-top"><button id="viewerClose" aria-label="Fermer">‹</button><span id="viewerTitle"></span><button id="viewerDelete" aria-label="Supprimer">🗑</button></div>
+    <div class="viewer-stage"><img id="viewerImg" alt=""><canvas id="viewerSeen" hidden></canvas></div>
+    <div class="viewer-caption" id="viewerCaption"></div>
+    <div class="viewer-actions"><button id="viewerCompare">◎ Vu / Pris</button><button id="viewerEdit">◒ Éditer</button><button id="viewerShare">Exporter ↗</button></div>
+  </div>
   <script src="app.js"></script>
+  <script src="finder.js"></script>
 </body>
 </html>

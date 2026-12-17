@@ -19,11 +19,13 @@ const isStandalone = window.navigator.standalone === true || matchMedia('(displa
 /* ---------- Base de données locale (IndexedDB) ---------- */
 function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE,{keyPath:'id',autoIncrement:true});req.onsuccess=()=>{db=req.result;resolve(db)};req.onerror=()=>reject(req.error)})}
 function dbRequest(mode,fn){return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,mode),store=tx.objectStore(STORE),req=fn(store);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
-async function addPhoto(blob,name='FRAME'){
+async function addPhoto(blob,name='FRAME',extra={}){
   if(!db){toast('Stockage local indisponible');return}
   // Safari range mal les Blob venant d'un <input> : on les recopie en ArrayBuffer.
   const buf = await blob.arrayBuffer();
-  await dbRequest('readwrite',s=>s.add({data:buf,type:blob.type||'image/jpeg',name,date:Date.now()}));
+  const rec={data:buf,type:blob.type||'image/jpeg',name,date:Date.now()};
+  if(extra.seenBlob){rec.seen=await extra.seenBlob.arrayBuffer();rec.crop=extra.crop;rec.label=extra.label||''}
+  await dbRequest('readwrite',s=>s.add(rec));
   await refreshLibrary();toast('Photo enregistrée dans ta bibliothèque');
 }
 const photoBlob = p => p.blob || new Blob([p.data],{type:p.type||'image/jpeg'});
@@ -41,35 +43,96 @@ async function refreshLibrary(){
     const wrap=document.createElement('div');wrap.className='library-photo-wrap';
     const img=document.createElement('img');img.src=url;img.alt=p.name;wrap.append(img);
     const del=document.createElement('button');del.className='photo-delete';del.textContent='×';del.title='Supprimer';
-    del.onclick=async()=>{if(confirm('Supprimer cette photo ?')){await dbRequest('readwrite',s=>s.delete(p.id));refreshLibrary();toast('Photo supprimée')}};
-    wrap.append(del);img.onclick=()=>loadIntoEditor(blob);grid.append(wrap);
-    if(i<5){const r=document.createElement('img');r.className='recent-thumb';r.src=url;r.alt=p.name;r.onclick=()=>loadIntoEditor(blob);recent.append(r)}
+    del.onclick=()=>deletePhoto(p);
+    if(p.seen){const b=document.createElement('span');b.className='seen-badge';b.textContent='◎ CADRÉ';wrap.append(b)}
+    wrap.append(del);img.onclick=()=>openViewer(p,url);grid.append(wrap);
+    if(i<5){const r=document.createElement('img');r.className='recent-thumb';r.src=url;r.alt=p.name;r.onclick=()=>openViewer(p,url);recent.append(r)}
   });
 }
 
 /* ---------- Navigation ---------- */
-function showTab(tab){$$('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+tab));$$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));window.scrollTo({top:0,behavior:'smooth'});if(tab==='library')refreshLibrary()}
+async function deletePhoto(p){if(!confirm('Supprimer cette photo ?'))return false;await dbRequest('readwrite',s=>s.delete(p.id));refreshLibrary();toast('Photo supprimée');return true}
+async function shareBlob(blob,name){
+  const file=new File([blob],name,{type:'image/jpeg'});
+  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
+
+/* ---------- Visionneuse (avec comparaison Vu / Pris) ---------- */
+let viewerPhoto=null;
+function openViewer(p,url){
+  viewerPhoto=p;$('#viewerImg').src=url;$('#viewerImg').hidden=false;$('#viewerSeen').hidden=true;
+  $('#viewerTitle').textContent=new Date(p.date).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+(p.seen?' · CADRÉ':'');
+  $('#viewerCaption').textContent=p.label?'Sujet : '+p.label:'';
+  $('#viewerCompare').hidden=!p.seen;$('#viewerCompare').classList.remove('on');$('#viewer').hidden=false;
+}
+function drawSeen(p){
+  const img=new Image(),url=URL.createObjectURL(new Blob([p.seen],{type:'image/jpeg'}));
+  img.onload=()=>{
+    const c=$('#viewerSeen'),x=c.getContext('2d');c.width=img.naturalWidth;c.height=img.naturalHeight;x.drawImage(img,0,0);URL.revokeObjectURL(url);
+    const r=p.crop,W=c.width,H=c.height,lw=Math.max(3,W*.006);
+    x.fillStyle='#0006';x.fillRect(0,0,W,r.y*H);x.fillRect(0,(r.y+r.h)*H,W,H);x.fillRect(0,r.y*H,r.x*W,r.h*H);x.fillRect((r.x+r.w)*W,r.y*H,W,r.h*H);
+    x.strokeStyle='#ffd60a';x.lineWidth=lw;x.strokeRect(r.x*W,r.y*H,r.w*W,r.h*H);
+    const fs=W*.065;x.font=`italic 800 ${fs}px -apple-system,sans-serif`;x.fillStyle='#fff';x.shadowColor='#000';x.shadowBlur=fs*.3;
+    x.fillText('Ce que je vois',W*.05,fs*1.5);x.font=`italic 800 ${fs*.7}px -apple-system,sans-serif`;
+    x.textAlign='right';x.fillText('ce que je prends',Math.min(W*.97,(r.x+r.w)*W),Math.max(fs*2.6,r.y*H-fs*.35));x.shadowBlur=0;
+  };img.src=url;
+}
+$('#viewerCompare').onclick=()=>{const on=$('#viewerSeen').hidden;if(on)drawSeen(viewerPhoto);$('#viewerSeen').hidden=!on;$('#viewerImg').hidden=on;$('#viewerCompare').classList.toggle('on',on);$('#viewerCaption').textContent=on?'Ce que je vois / ce que je prends':(viewerPhoto.label?'Sujet : '+viewerPhoto.label:'')};
+$('#viewerClose').onclick=()=>{$('#viewer').hidden=true;viewerPhoto=null};
+$('#viewerEdit').onclick=()=>{const p=viewerPhoto;$('#viewer').hidden=true;loadIntoEditor(photoBlob(p))};
+$('#viewerShare').onclick=()=>shareBlob(photoBlob(viewerPhoto),'FRAME-'+viewerPhoto.date+'.jpg');
+$('#viewerDelete').onclick=async()=>{if(await deletePhoto(viewerPhoto))$('#viewer').hidden=true};
+
+function showTab(tab){if(tab!=='camera'&&window.stopFinder)stopFinder();$$('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+tab));$$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));window.scrollTo({top:0,behavior:'smooth'});if(tab==='library')refreshLibrary()}
 $$('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
 $$('[data-go]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.go)));
 $('#settingsBtn').onclick=()=>$('#modal').classList.add('show');$('#closeModal').onclick=$('#modalOk').onclick=()=>$('#modal').classList.remove('show');
 
 /* ---------- Caméra ---------- */
 function videoTransform(){const v=Number($('#zoom').value);const scale=hwZoom?1:v;$('#video').style.transform=`scale(${facing==='user'?-scale:scale},${scale})`}
+let lensId=null,lenses=[];
 async function startCamera(){
   if(!navigator.mediaDevices?.getUserMedia){toast('Caméra en direct indisponible ici : utilise l’appareil photo de l’iPhone.');return}
   try{
     if(stream)stream.getTracks().forEach(t=>t.stop());
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1920},height:{ideal:2560}},audio:false});
+    const size={width:{ideal:1920},height:{ideal:2560}};
+    stream=await navigator.mediaDevices.getUserMedia({video:lensId?{deviceId:{exact:lensId},...size}:{facingMode:facing,...size},audio:false});
     const video=$('#video');video.srcObject=stream;video.style.display='block';await video.play().catch(()=>{});
     $('#cameraPlaceholder').style.display='none';$('#cameraOverlay').style.display='block';
     $('#cameraStatus').textContent=facing==='user'?'AVANT':'ARRIÈRE';
     hwZoom=!!stream.getVideoTracks()[0].getCapabilities?.().zoom;
-    $('#cameraNote').textContent='Astuce : utilise la grille pour aligner ton sujet.';
-    applyZoom();toast('Caméra activée');
-  }catch(e){toast(e.name==='NotAllowedError'?'Autorise la caméra : Réglages › Safari › Appareil photo.':'Impossible d’ouvrir la caméra. Vérifie les autorisations.')}
+    $('#cameraNote').textContent='Astuce : touche « Trouver mon cadrage » et laisse FRAME viser pour toi.';
+    applyZoom();refreshLenses();
+    if(window.loadDetector)setTimeout(loadDetector,1500); // prépare le viseur intelligent
+    return true;
+  }catch(e){
+    if(lensId){lensId=null;return startCamera()}
+    toast(e.name==='NotAllowedError'?'Autorise la caméra : Réglages › Safari › Appareil photo.':'Impossible d’ouvrir la caméra. Vérifie les autorisations.');return false;
+  }
+}
+// Objectifs de l'iPhone (ultra grand-angle, grand-angle, téléobjectif) exposés par Safari
+async function refreshLenses(){
+  const row=$('#lensRow');
+  if(facing!=='environment'){row.hidden=true;return}
+  const devices=(await navigator.mediaDevices.enumerateDevices().catch(()=>[])).filter(d=>d.kind==='videoinput'&&d.label);
+  lenses=[];
+  for(const d of devices){
+    const l=d.label.toLowerCase();
+    if(/front|avant|facetime/.test(l)||/dual|double|triple/.test(l))continue;
+    if(/ultra/.test(l))lenses.push({id:d.deviceId,name:'0,5×',order:0});
+    else if(/tele|télé/.test(l))lenses.push({id:d.deviceId,name:'Télé',order:2});
+    else if(/back|arrière|rear/.test(l))lenses.push({id:d.deviceId,name:'1×',order:1});
+  }
+  lenses.sort((a,b)=>a.order-b.order);
+  if(lenses.length<2){row.hidden=true;return}
+  const current=stream?.getVideoTracks()[0]?.getSettings?.().deviceId;
+  row.innerHTML='';
+  lenses.forEach(L=>{const b=document.createElement('button');b.textContent=L.name;b.classList.toggle('selected',L.id===current||(!current&&L.order===1));b.onclick=()=>{if(window.stopFinder)stopFinder();lensId=L.id;startCamera()};row.append(b)});
+  row.hidden=false;
 }
 $('#startCamera').onclick=startCamera;
-$('#switchCamera').onclick=()=>{facing=facing==='user'?'environment':'user';startCamera()};
+$('#switchCamera').onclick=()=>{if(window.stopFinder)stopFinder();facing=facing==='user'?'environment':'user';lensId=null;startCamera()};
 function applyZoom(){
   const v=Number($('#zoom').value);
   if(stream&&hwZoom){const track=stream.getVideoTracks()[0],caps=track.getCapabilities();track.applyConstraints({advanced:[{zoom:Math.min(caps.zoom.max,Math.max(caps.zoom.min,v))}]}).catch(()=>{})}
@@ -78,7 +141,7 @@ function applyZoom(){
 }
 $('#zoom').oninput=applyZoom;
 $('#exposure').oninput=e=>{const v=Number(e.target.value);$('#exposureValue').textContent=(v>0?'+':'')+v.toFixed(1);$('#video').style.filter=v?`brightness(${1+v*.16})`:''};
-$$('#ratioOptions button').forEach(b=>b.onclick=()=>{$$('#ratioOptions button').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');currentRatio=b.dataset.ratio;$('#ratioLabel').textContent=currentRatio;const [w,h]=currentRatio.split(':').map(Number);$('#cameraStage').style.aspectRatio=w+'/'+h});
+$$('#ratioOptions button').forEach(b=>b.onclick=()=>{$$('#ratioOptions button').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');currentRatio=b.dataset.ratio;$('#ratioLabel').textContent=currentRatio;const [w,h]=currentRatio.split(':').map(Number);$('#cameraStage').style.aspectRatio=w+'/'+h;$('#cameraStage').style.setProperty('--ar',w/h)});
 $('#gridBtn').onclick=()=>{gridOn=!gridOn;$('.guide-thirds').style.display=gridOn?'block':'none';$('#gridBtn').classList.toggle('on',gridOn);toast(gridOn?'Grille activée':'Grille masquée')};
 $('#gridBtn').classList.add('on');
 $('#flashBtn').onclick=async()=>{
@@ -88,25 +151,29 @@ $('#flashBtn').onclick=async()=>{
   try{await track.applyConstraints({advanced:[{torch:flashOn}]});$('#flashBtn').classList.toggle('on',flashOn)}catch(e){flashOn=false;toast('Flash non disponible.')}
 };
 $('#timerBtn').onclick=()=>{timerSeconds=timerSeconds===0?3:timerSeconds===3?10:0;$('#timerBtn').innerHTML='◷ <span>'+(timerSeconds?timerSeconds+'s':'Retard.')+'</span>';$('#timerBtn').classList.toggle('on',!!timerSeconds);toast(timerSeconds?'Retardateur : '+timerSeconds+' secondes':'Retardateur désactivé')};
-async function capture(){
+// Zone de l'image vidéo visible dans le viseur (selon le format et le zoom numérique)
+function sourceRegion(zoom){
+  const v=$('#video'),[rw,rh]=currentRatio.split(':').map(Number),target=rw/rh,sw=v.videoWidth,sh=v.videoHeight;
+  let cw=sw,ch=sh;if(sw/sh>target)cw=sh*target;else ch=sw/target;cw/=zoom;ch/=zoom;
+  return{sx:(sw-cw)/2,sy:(sh-ch)/2,cw,ch,target,sw,sh};
+}
+function grabFrame(r,maxW){
+  const c=document.createElement('canvas'),x=c.getContext('2d');c.width=Math.min(maxW,Math.round(r.cw));c.height=Math.round(c.width/r.target);
+  x.save();if(facing==='user'){x.translate(c.width,0);x.scale(-1,1)}x.drawImage($('#video'),r.sx,r.sy,r.cw,r.ch,0,0,c.width,c.height);x.restore();
+  const ev=Number($('#exposure').value);
+  if(ev){const f=1+ev*.16,id=x.getImageData(0,0,c.width,c.height),d=id.data;for(let i=0;i<d.length;i+=4){d[i]*=f;d[i+1]*=f;d[i+2]*=f}x.putImageData(id,0,0)}
+  return c;
+}
+async function capture(opts={}){
   if(!stream){toast('Active d’abord la caméra.');return}
   const button=$('#shutter');button.style.transform='scale(.92)';setTimeout(()=>button.style.transform='',130);
-  if(timerSeconds){const cd=$('#countdown');cd.hidden=false;for(let n=timerSeconds;n>0;n--){cd.textContent=n;await sleep(1000)}cd.hidden=true}
-  const video=$('#video'),canvas=$('#cameraCanvas'),ctx=canvas.getContext('2d');
-  const [rw,rh]=currentRatio.split(':').map(Number),target=rw/rh;
-  const zoom=hwZoom?1:Number($('#zoom').value);
-  let sw=video.videoWidth,sh=video.videoHeight;if(!sw||!sh){toast('La caméra démarre, réessaie.');return}
-  let cw=sw,ch=sh;if(sw/sh>target){cw=sh*target}else{ch=sw/target}
-  cw/=zoom;ch/=zoom;const sx=(sw-cw)/2,sy=(sh-ch)/2;
-  canvas.width=Math.min(2160,Math.round(cw));canvas.height=Math.round(canvas.width/target);
-  ctx.save();if(facing==='user'){ctx.translate(canvas.width,0);ctx.scale(-1,1)}
-  ctx.drawImage(video,sx,sy,cw,ch,0,0,canvas.width,canvas.height);ctx.restore();
-  const ev=Number($('#exposure').value);
-  if(ev){const f=1+ev*.16,id=ctx.getImageData(0,0,canvas.width,canvas.height),d=id.data;for(let i=0;i<d.length;i+=4){d[i]*=f;d[i+1]*=f;d[i+2]*=f}ctx.putImageData(id,0,0)}
+  if(timerSeconds&&!opts.auto){const cd=$('#countdown');cd.hidden=false;for(let n=timerSeconds;n>0;n--){cd.textContent=n;await sleep(1000)}cd.hidden=true}
+  if(!$('#video').videoWidth){toast('La caméra démarre, réessaie.');return}
+  const canvas=grabFrame(sourceRegion(hwZoom?1:Number($('#zoom').value)),2160);
   const flash=document.createElement('div');flash.style.cssText='position:fixed;inset:0;background:#fff;z-index:50;opacity:.8;transition:opacity .3s;pointer-events:none';document.body.append(flash);requestAnimationFrame(()=>flash.style.opacity=0);setTimeout(()=>flash.remove(),350);
-  addPhoto(await canvasToBlob(canvas),'FRAME '+new Date().toLocaleDateString('fr-FR'));
+  await addPhoto(await canvasToBlob(canvas),'FRAME '+new Date().toLocaleDateString('fr-FR'),opts);
 }
-$('#shutter').onclick=capture;
+$('#shutter').onclick=()=>capture();
 // Appareil photo natif de l'iPhone (meilleure qualité, toujours disponible)
 $('#nativeCamera').onclick=()=>$('#nativeFile').click();
 $('#nativeFile').onchange=async e=>{const f=e.target.files[0];if(f){await addPhoto(f,'FRAME '+new Date().toLocaleDateString('fr-FR'));loadIntoEditor(f)}e.target.value=''};
@@ -199,11 +266,7 @@ $$('.editor-tabs button').forEach(b=>b.onclick=()=>{$$('.editor-tabs button').fo
 $$('[data-frame]').forEach(b=>b.onclick=()=>{currentFrame=b.dataset.frame;$$('[data-frame]').forEach(x=>x.classList.toggle('selected',x===b));scheduleRender()});
 $('#dateStamp').onchange=scheduleRender;
 async function renderFull(){toast('Traitement en cours…');await sleep(30);return canvasToBlob(renderTo(editSource,document.createElement('canvas')))}
-$('#exportEdited').onclick=async()=>{
-  if(!editSource)return;const blob=await renderFull(),file=new File([blob],'FRAME-'+Date.now()+'.jpg',{type:'image/jpeg'});
-  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
-  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
-};
+$('#exportEdited').onclick=async()=>{if(editSource)shareBlob(await renderFull(),'FRAME-'+Date.now()+'.jpg')};
 $('#saveEdited').onclick=async()=>{if(editSource)addPhoto(await renderFull(),'FRAME EDIT '+new Date().toLocaleDateString('fr-FR'))};
 
 /* ---------- Bibliothèque ---------- */
