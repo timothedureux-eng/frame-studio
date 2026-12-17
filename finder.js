@@ -351,5 +351,5 @@ function stopFinder(keepStatus){
   const e=$('#exposure');if(Number(e.value)!==0){e.value=0;e.dispatchEvent(new Event('input'))}
 }
 window.stopFinder=stopFinder;
-$('#finderBtn').onclick=startFinder;
-$('#finderCancel').onclick=()=>stopFinder();
+$h('#finderBtn').onclick=startFinder;
+$h('#finderCancel').onclick=()=>stopFinder();

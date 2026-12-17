@@ -1,5 +1,7 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
+// Branche un bouton sans planter si l'Ã©lÃ©ment manque (ex. ancienne page encore en cache)
+const $h = s => $(s) || {};
 const DB_NAME = 'frame-studio-db', STORE = 'photos';
 let db, stream, facing = 'environment', currentRatio = '3:4', timerSeconds = 0, gridOn = true, flashOn = false, hwZoom = false;
 let editSource = null, editPreviewSource = null, currentFrame = 'none', referenceUrl = null, renderQueued = false;
@@ -78,16 +80,16 @@ function drawSeen(p){
     x.textAlign='right';x.fillText('ce que je prends',Math.min(W*.97,(r.x+r.w)*W),Math.max(fs*2.6,r.y*H-fs*.35));x.shadowBlur=0;
   };img.src=url;
 }
-$('#viewerCompare').onclick=()=>{const on=$('#viewerSeen').hidden;if(on)drawSeen(viewerPhoto);$('#viewerSeen').hidden=!on;$('#viewerImg').hidden=on;$('#viewerCompare').classList.toggle('on',on);$('#viewerCaption').textContent=on?'Ce que je vois / ce que je prends':(viewerPhoto.label?'Sujet : '+viewerPhoto.label:'')};
-$('#viewerClose').onclick=()=>{$('#viewer').hidden=true;viewerPhoto=null};
-$('#viewerEdit').onclick=()=>{const p=viewerPhoto;$('#viewer').hidden=true;loadIntoEditor(photoBlob(p))};
-$('#viewerShare').onclick=()=>shareBlob(photoBlob(viewerPhoto),'FRAME-'+viewerPhoto.date+'.jpg');
-$('#viewerDelete').onclick=async()=>{if(await deletePhoto(viewerPhoto))$('#viewer').hidden=true};
+$h('#viewerCompare').onclick=()=>{const on=$('#viewerSeen').hidden;if(on)drawSeen(viewerPhoto);$('#viewerSeen').hidden=!on;$('#viewerImg').hidden=on;$('#viewerCompare').classList.toggle('on',on);$('#viewerCaption').textContent=on?'Ce que je vois / ce que je prends':(viewerPhoto.label?'Sujet : '+viewerPhoto.label:'')};
+$h('#viewerClose').onclick=()=>{$('#viewer').hidden=true;viewerPhoto=null};
+$h('#viewerEdit').onclick=()=>{const p=viewerPhoto;$('#viewer').hidden=true;loadIntoEditor(photoBlob(p))};
+$h('#viewerShare').onclick=()=>shareBlob(photoBlob(viewerPhoto),'FRAME-'+viewerPhoto.date+'.jpg');
+$h('#viewerDelete').onclick=async()=>{if(await deletePhoto(viewerPhoto))$('#viewer').hidden=true};
 
 function showTab(tab){if(tab!=='camera'&&window.stopFinder)stopFinder();$$('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+tab));$$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));window.scrollTo({top:0,behavior:'smooth'});if(tab==='library')refreshLibrary()}
 $$('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
 $$('[data-go]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.go)));
-$('#settingsBtn').onclick=()=>$('#modal').classList.add('show');$('#closeModal').onclick=$('#modalOk').onclick=()=>$('#modal').classList.remove('show');
+$h('#settingsBtn').onclick=()=>$('#modal').classList.add('show');$h('#closeModal').onclick=$h('#modalOk').onclick=()=>$('#modal').classList.remove('show');
 
 /* ---------- Caméra ---------- */
 function videoTransform(){const v=Number($('#zoom').value);const scale=hwZoom?1:v;$('#video').style.transform=`scale(${facing==='user'?-scale:scale},${scale})`}
@@ -131,26 +133,26 @@ async function refreshLenses(){
   lenses.forEach(L=>{const b=document.createElement('button');b.textContent=L.name;b.classList.toggle('selected',L.id===current||(!current&&L.order===1));b.onclick=()=>{if(window.stopFinder)stopFinder();lensId=L.id;startCamera()};row.append(b)});
   row.hidden=false;
 }
-$('#startCamera').onclick=startCamera;
-$('#switchCamera').onclick=()=>{if(window.stopFinder)stopFinder();facing=facing==='user'?'environment':'user';lensId=null;startCamera()};
+$h('#startCamera').onclick=startCamera;
+$h('#switchCamera').onclick=()=>{if(window.stopFinder)stopFinder();facing=facing==='user'?'environment':'user';lensId=null;startCamera()};
 function applyZoom(){
   const v=Number($('#zoom').value);
   if(stream&&hwZoom){const track=stream.getVideoTracks()[0],caps=track.getCapabilities();track.applyConstraints({advanced:[{zoom:Math.min(caps.zoom.max,Math.max(caps.zoom.min,v))}]}).catch(()=>{})}
   videoTransform();
   $('#zoomValue').textContent=v.toFixed(1)+'×';$('#zoomLabel').textContent=v.toFixed(1)+'×';
 }
-$('#zoom').oninput=applyZoom;
-$('#exposure').oninput=e=>{const v=Number(e.target.value);$('#exposureValue').textContent=(v>0?'+':'')+v.toFixed(1);$('#video').style.filter=v?`brightness(${1+v*.16})`:''};
+$h('#zoom').oninput=applyZoom;
+$h('#exposure').oninput=e=>{const v=Number(e.target.value);$('#exposureValue').textContent=(v>0?'+':'')+v.toFixed(1);$('#video').style.filter=v?`brightness(${1+v*.16})`:''};
 $$('#ratioOptions button').forEach(b=>b.onclick=()=>{$$('#ratioOptions button').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');currentRatio=b.dataset.ratio;$('#ratioLabel').textContent=currentRatio;const [w,h]=currentRatio.split(':').map(Number);$('#cameraStage').style.aspectRatio=w+'/'+h;$('#cameraStage').style.setProperty('--ar',w/h)});
-$('#gridBtn').onclick=()=>{gridOn=!gridOn;$('.guide-thirds').style.display=gridOn?'block':'none';$('#gridBtn').classList.toggle('on',gridOn);toast(gridOn?'Grille activée':'Grille masquée')};
-$('#gridBtn').classList.add('on');
-$('#flashBtn').onclick=async()=>{
+$h('#gridBtn').onclick=()=>{gridOn=!gridOn;$('.guide-thirds').style.display=gridOn?'block':'none';$('#gridBtn').classList.toggle('on',gridOn);toast(gridOn?'Grille activée':'Grille masquée')};
+if($('#gridBtn'))$('#gridBtn').classList.add('on');
+$h('#flashBtn').onclick=async()=>{
   const track=stream?.getVideoTracks()[0];
   if(!track||track.getCapabilities?.().torch===undefined){toast('Flash non pris en charge par ce navigateur.');return}
   flashOn=!flashOn;
   try{await track.applyConstraints({advanced:[{torch:flashOn}]});$('#flashBtn').classList.toggle('on',flashOn)}catch(e){flashOn=false;toast('Flash non disponible.')}
 };
-$('#timerBtn').onclick=()=>{timerSeconds=timerSeconds===0?3:timerSeconds===3?10:0;$('#timerBtn').innerHTML='◷ <span>'+(timerSeconds?timerSeconds+'s':'Retard.')+'</span>';$('#timerBtn').classList.toggle('on',!!timerSeconds);toast(timerSeconds?'Retardateur : '+timerSeconds+' secondes':'Retardateur désactivé')};
+$h('#timerBtn').onclick=()=>{timerSeconds=timerSeconds===0?3:timerSeconds===3?10:0;$('#timerBtn').innerHTML='◷ <span>'+(timerSeconds?timerSeconds+'s':'Retard.')+'</span>';$('#timerBtn').classList.toggle('on',!!timerSeconds);toast(timerSeconds?'Retardateur : '+timerSeconds+' secondes':'Retardateur désactivé')};
 // Zone de l'image vidéo visible dans le viseur (selon le format et le zoom numérique)
 function sourceRegion(zoom){
   const v=$('#video'),[rw,rh]=currentRatio.split(':').map(Number),target=rw/rh,sw=v.videoWidth,sh=v.videoHeight;
@@ -173,10 +175,10 @@ async function capture(opts={}){
   const flash=document.createElement('div');flash.style.cssText='position:fixed;inset:0;background:#fff;z-index:50;opacity:.8;transition:opacity .3s;pointer-events:none';document.body.append(flash);requestAnimationFrame(()=>flash.style.opacity=0);setTimeout(()=>flash.remove(),350);
   await addPhoto(await canvasToBlob(canvas),'FRAME '+new Date().toLocaleDateString('fr-FR'),opts);
 }
-$('#shutter').onclick=()=>capture();
+$h('#shutter').onclick=()=>capture();
 // Appareil photo natif de l'iPhone (meilleure qualité, toujours disponible)
-$('#nativeCamera').onclick=()=>$('#nativeFile').click();
-$('#nativeFile').onchange=async e=>{const f=e.target.files[0];if(f){await addPhoto(f,'FRAME '+new Date().toLocaleDateString('fr-FR'));loadIntoEditor(f)}e.target.value=''};
+$h('#nativeCamera').onclick=()=>$('#nativeFile').click();
+$h('#nativeFile').onchange=async e=>{const f=e.target.files[0];if(f){await addPhoto(f,'FRAME '+new Date().toLocaleDateString('fr-FR'));loadIntoEditor(f)}e.target.value=''};
 
 /* ---------- Poses ---------- */
 const poseSeeds=[
@@ -192,8 +194,8 @@ function renderPoses(){
   if(!filtered.length)grid.innerHTML='<div class="empty-state">Aucune pose trouvée.</div>';
 }
 function usePose(p){const h=$('#poseHint');h.innerHTML='<b></b><br><span></span>';h.querySelector('b').textContent=p.title;h.querySelector('span').textContent=p.desc;h.hidden=false;h.onclick=null;showTab('camera');toast('Guide : '+p.title)}
-$('#poseSearch').oninput=renderPoses;$$('#poseCategories button').forEach(b=>b.onclick=()=>{$$('#poseCategories button').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');renderPoses()});
-$('#referenceBtn').onclick=()=>{
+$h('#poseSearch').oninput=renderPoses;$$('#poseCategories button').forEach(b=>b.onclick=()=>{$$('#poseCategories button').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');renderPoses()});
+$h('#referenceBtn').onclick=()=>{
   if(referenceUrl){URL.revokeObjectURL(referenceUrl);referenceUrl=null;$('#refOverlay').style.backgroundImage='';$('#poseHint').hidden=true;toast('Référence retirée');return}
   const input=document.createElement('input');input.type='file';input.accept='image/*';
   input.onchange=()=>{const f=input.files[0];if(!f)return;referenceUrl=URL.createObjectURL(f);$('#refOverlay').style.backgroundImage=`url("${referenceUrl}")`;toast('Référence ajoutée. Touche ▤ à nouveau pour la retirer.')};input.click();
@@ -211,8 +213,8 @@ async function loadIntoEditor(blob){
     showTab('lab');scheduleRender();
   }catch(e){toast('Impossible d’ouvrir cette image.')}
 }
-$('#importEdit').onclick=()=>$('#editFile').click();
-$('#editFile').onchange=e=>{const f=e.target.files[0];if(f)loadIntoEditor(f);e.target.value=''};
+$h('#importEdit').onclick=()=>$('#editFile').click();
+$h('#editFile').onchange=e=>{const f=e.target.files[0];if(f)loadIntoEditor(f);e.target.value=''};
 
 // Traitement pixel par pixel : fonctionne sur tous les iPhone (pas besoin de ctx.filter).
 function processPixels(ctx,w,h,a){
@@ -261,21 +263,21 @@ function renderTo(src,out){
 }
 function scheduleRender(){if(renderQueued||!editPreviewSource)return;renderQueued=true;requestAnimationFrame(()=>{renderQueued=false;renderTo(editPreviewSource,$('#editCanvas'));const c=$('#editCanvas');$('#editorPreview').style.aspectRatio=c.width+'/'+c.height})}
 $$('[data-adjust]').forEach(input=>input.oninput=()=>{const key=input.dataset.adjust;adjustments[key]=Number(input.value);input.nextElementSibling.textContent=String(Number(input.value)-(key==='brightness'||key==='contrast'||key==='saturate'?100:0));scheduleRender()});
-$('#resetEdits').onclick=()=>{$$('[data-adjust]').forEach(i=>{i.value=DEFAULTS[i.dataset.adjust];adjustments[i.dataset.adjust]=DEFAULTS[i.dataset.adjust];i.nextElementSibling.textContent='0'});scheduleRender();toast('Réglages réinitialisés')};
+$h('#resetEdits').onclick=()=>{$$('[data-adjust]').forEach(i=>{i.value=DEFAULTS[i.dataset.adjust];adjustments[i.dataset.adjust]=DEFAULTS[i.dataset.adjust];i.nextElementSibling.textContent='0'});scheduleRender();toast('Réglages réinitialisés')};
 $$('.editor-tabs button').forEach(b=>b.onclick=()=>{$$('.editor-tabs button').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');$$('.adjustment-panel').forEach(p=>p.classList.remove('active'));$('#panel-'+b.dataset.panel).classList.add('active')});
 $$('[data-frame]').forEach(b=>b.onclick=()=>{currentFrame=b.dataset.frame;$$('[data-frame]').forEach(x=>x.classList.toggle('selected',x===b));scheduleRender()});
-$('#dateStamp').onchange=scheduleRender;
+$h('#dateStamp').onchange=scheduleRender;
 async function renderFull(){toast('Traitement en cours…');await sleep(30);return canvasToBlob(renderTo(editSource,document.createElement('canvas')))}
-$('#exportEdited').onclick=async()=>{if(editSource)shareBlob(await renderFull(),'FRAME-'+Date.now()+'.jpg')};
-$('#saveEdited').onclick=async()=>{if(editSource)addPhoto(await renderFull(),'FRAME EDIT '+new Date().toLocaleDateString('fr-FR'))};
+$h('#exportEdited').onclick=async()=>{if(editSource)shareBlob(await renderFull(),'FRAME-'+Date.now()+'.jpg')};
+$h('#saveEdited').onclick=async()=>{if(editSource)addPhoto(await renderFull(),'FRAME EDIT '+new Date().toLocaleDateString('fr-FR'))};
 
 /* ---------- Bibliothèque ---------- */
-$('#importLibrary').onclick=()=>$('#libraryFile').click();
-$('#libraryFile').onchange=async e=>{for(const f of e.target.files)if(f.type.startsWith('image/'))await addPhoto(f,f.name);e.target.value=''};
+$h('#importLibrary').onclick=()=>$('#libraryFile').click();
+$h('#libraryFile').onchange=async e=>{for(const f of e.target.files)if(f.type.startsWith('image/'))await addPhoto(f,f.name);e.target.value=''};
 
 /* ---------- Installation & démarrage ---------- */
-if(isIOS&&!isStandalone&&storageGet('frame-hide-install')!=='1')$('#installCard').hidden=false;
-$('#hideInstall').onclick=()=>{$('#installCard').hidden=true;storageSet('frame-hide-install','1')};
+if(isIOS&&!isStandalone&&storageGet('frame-hide-install')!=='1')$h('#installCard').hidden=false;
+$h('#hideInstall').onclick=()=>{$('#installCard').hidden=true;storageSet('frame-hide-install','1')};
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
 navigator.storage?.persist?.().catch(()=>{});
 openDB().then(refreshLibrary).catch(()=>toast('Stockage local indisponible'));

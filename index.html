@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
   <title>FRAME Studio</title>
 </head>
 <body>
@@ -151,7 +151,22 @@
     <div class="viewer-caption" id="viewerCaption"></div>
     <div class="viewer-actions"><button id="viewerCompare">◎ Vu / Pris</button><button id="viewerEdit">◒ Éditer</button><button id="viewerShare">Exporter ↗</button></div>
   </div>
-  <script src="app.js?v=5"></script>
-  <script src="finder.js?v=5"></script>
+  <div id="errorBar" hidden style="position:fixed;z-index:60;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));background:#b3261e;color:#fff;font-size:12px;line-height:1.4;padding:10px 12px;border-radius:12px"></div>
+  <script>
+    // Affiche les erreurs à l'écran (pour savoir tout de suite ce qui bloque sur l'iPhone)
+    window.addEventListener('error', function (e) {
+      if (e.filename && e.filename.indexOf(location.origin) !== 0) return;
+      var b = document.getElementById('errorBar'); if (!b) return;
+      b.hidden = false;
+      b.textContent = 'Erreur : ' + e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + '). Ferme l’app et rouvre-la ; si ça revient, envoie une capture.';
+    });
+    // Quand une nouvelle version arrive, recharge une seule fois pour que tous les fichiers correspondent
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      var reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () { if (!reloaded) { reloaded = true; location.reload(); } });
+    }
+  </script>
+  <script src="app.js?v=6"></script>
+  <script src="finder.js?v=6"></script>
 </body>
 </html>
