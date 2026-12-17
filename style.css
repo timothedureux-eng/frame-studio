@@ -103,3 +103,12 @@ button,input{font:inherit}button{color:inherit;cursor:pointer}
 .small-muted{color:#898989!important;font-size:10px!important}.modal-close{position:absolute;right:17px;top:13px;border:0;background:none;font-size:25px;color:#aaa}
 @media(min-width:700px){.app-shell{padding-left:34px;padding-right:34px}.feature-grid{grid-template-columns:repeat(4,1fr)}.feature-card{min-height:155px}.camera-stage{--maxh:min(600px,70vh)}.camera-tools{max-width:470px;margin:auto}.pose-grid{grid-template-columns:repeat(3,1fr)}.library-grid{grid-template-columns:repeat(5,1fr)}.hero{padding:55px 45px;min-height:350px}.recent-thumb{width:130px;height:145px}}
 @media(max-width:380px){.app-shell{padding-left:15px;padding-right:15px}.hero{padding:32px 23px}.mini-tool{padding:9px 7px}.mini-tool span{font-size:8px}.tool-row>label{min-width:72px}}
+/* Propositions de cadrage */
+.finder-alt{position:absolute;display:none;border:1.5px dashed #ffffffb3;border-radius:6px;pointer-events:auto;cursor:pointer;transition:left .15s linear,top .15s linear,width .15s linear,height .15s linear}
+.finder-alt span{position:absolute;left:5px;top:5px;font-size:9px;font-weight:700;color:#fff;background:#000b;border-radius:8px;padding:2px 6px;white-space:nowrap}
+.finder-layer.locked .finder-alt{display:none!important}
+.finder-picks{display:flex;justify-content:center;gap:8px;margin-top:10px}
+.finder-picks button{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:88px;padding:6px 10px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:#aaa;font-size:10px}
+.finder-picks button b{font-size:17px;font-weight:600;color:#eee}
+.finder-picks button.selected{border-color:#ffd60a;background:#ffd60a1c;color:#ffd60a}.finder-picks button.selected b{color:#ffd60a}
+.finder-why{text-align:center;font-size:11px;color:#aaa;margin:6px 16px 0;min-height:14px}
